@@ -113,6 +113,29 @@ jobs:
           AIOS_APP_GROUP: ${{ inputs.app_group }}
         run: npx expo prebuild --platform ios --clean
 
+      - name: Align deployment target for Xcode 27
+        working-directory: apps/${{ inputs.slug }}/ios
+        run: |
+          set -euo pipefail
+          MIN_IOS=16.0
+          grep -n "platform :ios" Podfile || true
+          sed -i.bak -E "s/platform :ios, *[\"'\''][0-9.]+[\"'\'']/platform :ios, '${MIN_IOS}'/" Podfile
+          if ! grep -q "FACTORY_NORMALIZE_PODS" Podfile; then
+            cat >> Podfile <<'PODEOF'
+
+# FACTORY_NORMALIZE_PODS
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+    end
+  end
+end
+PODEOF
+          fi
+          echo "--- podfile platform ---"; grep -n "platform :ios" Podfile || true
+          tail -14 Podfile
+
       - name: Pod install
         working-directory: apps/${{ inputs.slug }}/ios
         run: pod install --repo-update
