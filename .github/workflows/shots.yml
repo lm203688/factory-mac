@@ -67,8 +67,9 @@ jobs:
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
           echo "app=$APP bundle=$BUNDLE"
           cd ..
-          DEV=$(xcrun simctl list devices available | grep -o "${{ inputs.device }}" | head -1)
+          DEV=$(python3 -c "import json,subprocess; d=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j'])); want='${{ inputs.device }}'; names=[x['name'] for v in d['devices'].values() for x in v if want in x['name']]; print(names[0] if names else '')")
           echo "dev=$DEV"
+          [ -n "$DEV" ] || { echo "::error::no simulator matching ${{ inputs.device }}"; exit 1; }
           xcrun simctl boot "$DEV" || true
           xcrun simctl bootstatus "$DEV" -b || true
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
