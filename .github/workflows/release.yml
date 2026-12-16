@@ -118,21 +118,9 @@ jobs:
         run: |
           set -euo pipefail
           grep -n "platform :ios" Podfile || true
-          if ! grep -q "FACTORY_NORMALIZE_PODS" Podfile; then
-            {
-              echo ""
-              echo "# FACTORY_NORMALIZE_PODS"
-              echo "post_install do |installer|"
-              echo "  installer.pods_project.targets.each do |target|"
-              echo "    target.build_configurations.each do |config|"
-              echo "      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'"
-              echo "    end"
-              echo "  end"
-              echo "end"
-            } >> Podfile
-          fi
-          echo "--- tail podfile ---"
-          tail -14 Podfile
+          ruby -e 'p="Podfile"; s=File.read(p); unless s.include?("FACTORY_NORMALIZE_PODS"); s.sub!(/post_install do \|installer\|/) { |m| m + "\n  installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings[%q{IPHONEOS_DEPLOYMENT_TARGET}] = %q{16.0} } } # FACTORY_NORMALIZE_PODS\n" }; File.write(p, s); end'
+          echo "--- podfile post_install ---"
+          grep -n -A3 "post_install do" Podfile || true
 
       - name: Pod install
         working-directory: apps/${{ inputs.slug }}/ios
