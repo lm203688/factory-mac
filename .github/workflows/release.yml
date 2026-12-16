@@ -21,7 +21,7 @@ on:
 
 jobs:
   ship:
-    runs-on: macos-15
+    runs-on: macos-27
     timeout-minutes: 120
     steps:
       - name: Checkout private sources
@@ -33,7 +33,7 @@ jobs:
 
       - name: Select newest Xcode
         env:
-          MIN_XCODE_MAJOR: "26"
+          MIN_XCODE_MAJOR: "27"
         run: |
           set -euo pipefail
           for app in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -Vr); do
@@ -46,6 +46,12 @@ jobs:
           echo "Xcode $VER / iPhoneOS SDK $SDK (min major $MIN_XCODE_MAJOR)"
           if [ "$MAJ" -lt "$MIN_XCODE_MAJOR" ]; then
             echo "::error::Xcode $VER is below the required major $MIN_XCODE_MAJOR — this binary would be rejected by App Store Connect (ITMS-90725)"
+            exit 1
+          fi
+          echo "SDK_VERSION=$SDK" >> "$GITHUB_ENV"
+          SDK_MAJ=${SDK%%.*}
+          if [ "$SDK_MAJ" -lt "$MIN_XCODE_MAJOR" ]; then
+            echo "::error::iPhoneOS SDK $SDK is below required major $MIN_XCODE_MAJOR (ITMS-90725 gate)"
             exit 1
           fi
           echo "SDK_VERSION=$SDK" >> "$GITHUB_ENV"
