@@ -152,6 +152,9 @@ jobs:
           export "${ENV_PREFIX}_PROFILE_MAIN=$AIOS_PROFILE_MAIN"
           export "${ENV_PREFIX}_PROFILE_WIDGET=$AIOS_PROFILE_WIDGET"
           export "${ENV_PREFIX}_TEAM_ID=$AIOS_TEAM_ID"
+          export "${ENV_PREFIX}_BUNDLE_ID=${{ inputs.main_bundle }}"
+          export "${ENV_PREFIX}_WIDGET_BUNDLE_ID=${{ inputs.widget_bundle }}"
+          export "${ENV_PREFIX}_APP_GROUP=$AIOS_APP_GROUP"
           echo "per-app signing aliases exported: ${ENV_PREFIX}_PROFILE_MAIN/_WIDGET/_TEAM_ID"
           npx expo prebuild --platform ios --clean
 
