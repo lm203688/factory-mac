@@ -97,6 +97,15 @@ jobs:
           else
             echo "no per-app profile for ${{ inputs.slug }}; using repo secret"
           fi
+          W="apps/${{ inputs.slug }}/signing/profile-widget.mobileprovision"
+          if [ -f "$W" ]; then
+            WU=$(security cms -D -i "$W" | plutil -extract UUID raw -)
+            cp "$W" "$HOME/Library/MobileDevice/Provisioning Profiles/$WU.mobileprovision"
+            echo "LOCAL_PROFILE_WIDGET_UUID=$WU" >> "$GITHUB_ENV"
+            echo "per-app widget profile installed: $WU"
+          else
+            echo "no per-app widget profile for ${{ inputs.slug }}"
+          fi
 
       - name: Write ASC API key
         env:
@@ -118,12 +127,13 @@ jobs:
         env:
           AIOS_TEAM_ID: ${{ secrets.TEAM_ID }}
           AIOS_PROFILE_MAIN_SECRET: ${{ secrets.PROFILE_MAIN_UUID }}
-          AIOS_PROFILE_WIDGET: ${{ secrets.PROFILE_WIDGET_UUID }}
+          AIOS_PROFILE_WIDGET_SECRET: ${{ secrets.PROFILE_WIDGET_UUID }}
           AIOS_APP_GROUP: ${{ inputs.app_group }}
         run: |
           set -euo pipefail
           export AIOS_PROFILE_MAIN="${LOCAL_PROFILE_UUID:-$AIOS_PROFILE_MAIN_SECRET}"
-          echo "prebuild signing profile: $AIOS_PROFILE_MAIN"
+          export AIOS_PROFILE_WIDGET="${LOCAL_PROFILE_WIDGET_UUID:-$AIOS_PROFILE_WIDGET_SECRET}"
+          echo "prebuild signing profile: $AIOS_PROFILE_MAIN / widget: $AIOS_PROFILE_WIDGET"
           npx expo prebuild --platform ios --clean
 
       - name: Align pod deployment target for Xcode 27
@@ -168,11 +178,13 @@ jobs:
           ASC_ISSUER: ${{ secrets.ASC_ISSUER }}
           TEAM_ID: ${{ secrets.TEAM_ID }}
           PROFILE_MAIN_SECRET: ${{ secrets.PROFILE_MAIN_UUID }}
-          PROFILE_WIDGET_UUID: ${{ secrets.PROFILE_WIDGET_UUID }}
+          PROFILE_WIDGET_SECRET: ${{ secrets.PROFILE_WIDGET_UUID }}
         run: |
           set -euo pipefail
           PROFILE_MAIN_UUID="${LOCAL_PROFILE_UUID:-$PROFILE_MAIN_SECRET}"
           export PROFILE_MAIN_UUID
+          PROFILE_WIDGET_UUID="${LOCAL_PROFILE_WIDGET_UUID:-$PROFILE_WIDGET_SECRET}"
+          export PROFILE_WIDGET_UUID
           echo "export signing profile: $PROFILE_MAIN_UUID"
           cat > ExportOptions.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
