@@ -142,13 +142,18 @@ jobs:
           set -euo pipefail
           grep -n "platform :ios" Podfile || true
           ruby -e 'p="Podfile"; s=File.read(p); unless s.include?("FACTORY_NORMALIZE_PODS"); s.sub!(/post_install do \|installer\|/) { |m| m + "\n  installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings[%q{IPHONEOS_DEPLOYMENT_TARGET}] = %q{16.0} } } # FACTORY_NORMALIZE_PODS\n" }; File.write(p, s); end'
-          ruby -e 'pj=Dir.glob("*.xcodeproj").first; pb=pj+"/project.pbxproj"; t=File.read(pb); n=t.gsub(/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/, "IPHONEOS_DEPLOYMENT_TARGET = 16.0;"); File.write(pb, n) if n != t; puts "app target deployment normalized: #{n.scan(/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/).size} entries"'
           echo "--- podfile post_install ---"
           grep -n -A3 "post_install do" Podfile || true
 
       - name: Pod install
         working-directory: apps/${{ inputs.slug }}/ios
         run: pod install --repo-update
+
+      - name: Raise app deployment target to pod floor
+        working-directory: apps/${{ inputs.slug }}/ios
+        run: |
+          set -euo pipefail
+          ruby -e 'pj=Dir.glob("*.xcodeproj").first; pb=pj+"/project.pbxproj"; pods="Pods/Pods.xcodeproj/project.pbxproj"; pmax=(File.exist?(pods) ? File.read(pods).scan(/IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);/).flatten.map(&:to_f).max : nil); t=File.read(pb); if pmax; n=t.gsub(/IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);/) { |m| ($1.to_f < pmax ? sprintf("IPHONEOS_DEPLOYMENT_TARGET = %.1f;", pmax) : m) }; File.write(pb, n); puts "app floor raised to #{pmax}"; else; puts "no pods project, skipped"; end'
 
       - name: Archive
         working-directory: apps/${{ inputs.slug }}
