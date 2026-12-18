@@ -22,10 +22,14 @@ on:
         description: "env var prefix used by the app's own plugins (e.g. VV); defaults to upper-case slug"
         required: false
         default: ""
+      runs_on:
+        description: "runner label: self-hosted xcode-27 (default) or GitHub-hosted macos-latest"
+        required: false
+        default: "xcode-27"
 
 jobs:
   ship:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runs_on }}
     timeout-minutes: 120
     steps:
       - name: Checkout private sources
