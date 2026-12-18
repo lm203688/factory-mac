@@ -18,6 +18,10 @@ on:
         description: "app group id"
         required: true
         default: "group.com.lixing.necload"
+      env_prefix:
+        description: "env var prefix used by the app's own plugins (e.g. VV); defaults to upper-case slug"
+        required: false
+        default: ""
 
 jobs:
   ship:
@@ -135,10 +139,12 @@ jobs:
           export AIOS_PROFILE_WIDGET="${LOCAL_PROFILE_WIDGET_UUID:-$AIOS_PROFILE_WIDGET_SECRET}"
           echo "prebuild signing profile: $AIOS_PROFILE_MAIN / widget: $AIOS_PROFILE_WIDGET"
           SLUG_UPPER=$(printf '%s' "${{ inputs.slug }}" | tr '[:lower:]' '[:upper:]')
-          export "${SLUG_UPPER}_PROFILE_MAIN=$AIOS_PROFILE_MAIN"
-          export "${SLUG_UPPER}_PROFILE_WIDGET=$AIOS_PROFILE_WIDGET"
-          export "${SLUG_UPPER}_TEAM_ID=$AIOS_TEAM_ID"
-          echo "per-app signing aliases exported: ${SLUG_UPPER}_PROFILE_MAIN/_WIDGET/_TEAM_ID"
+          ENV_PREFIX="${{ inputs.env_prefix }}"
+          [ -n "$ENV_PREFIX" ] || ENV_PREFIX="$SLUG_UPPER"
+          export "${ENV_PREFIX}_PROFILE_MAIN=$AIOS_PROFILE_MAIN"
+          export "${ENV_PREFIX}_PROFILE_WIDGET=$AIOS_PROFILE_WIDGET"
+          export "${ENV_PREFIX}_TEAM_ID=$AIOS_TEAM_ID"
+          echo "per-app signing aliases exported: ${ENV_PREFIX}_PROFILE_MAIN/_WIDGET/_TEAM_ID"
           npx expo prebuild --platform ios --clean
 
       - name: Align pod deployment target for Xcode 27
