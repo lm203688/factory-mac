@@ -26,6 +26,10 @@ on:
         description: "runner label: self-hosted xcode-27 (default) or GitHub-hosted macos-latest"
         required: false
         default: "xcode-27"
+      has_widget:
+        description: "set false for apps without a widget / extension target"
+        required: false
+        default: "true"
 
 jobs:
   ship:
@@ -199,6 +203,9 @@ jobs:
           TEAM_ID: ${{ secrets.TEAM_ID }}
           PROFILE_MAIN_SECRET: ${{ secrets.PROFILE_MAIN_UUID }}
           PROFILE_WIDGET_SECRET: ${{ secrets.PROFILE_WIDGET_UUID }}
+          MAIN_BUNDLE: ${{ inputs.main_bundle }}
+          WIDGET_BUNDLE: ${{ inputs.widget_bundle }}
+          HAS_WIDGET: ${{ inputs.has_widget }}
         run: |
           set -euo pipefail
           PROFILE_MAIN_UUID="${LOCAL_PROFILE_UUID:-$PROFILE_MAIN_SECRET}"
@@ -206,23 +213,23 @@ jobs:
           PROFILE_WIDGET_UUID="${LOCAL_PROFILE_WIDGET_UUID:-$PROFILE_WIDGET_SECRET}"
           export PROFILE_WIDGET_UUID
           echo "export signing profile: $PROFILE_MAIN_UUID"
-          cat > ExportOptions.plist <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>teamID</key><string>$TEAM_ID</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>uploadSymbols</key><true/>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>${{ inputs.main_bundle }}</key><string>$PROFILE_MAIN_UUID</string>
-              <key>${{ inputs.widget_bundle }}</key><string>$PROFILE_WIDGET_UUID</string>
-            </dict>
-          </dict>
-          </plist>
-          PLIST
+          python3 - <<'PY' > ExportOptions.plist
+          import os, plistlib, sys
+          pp = {os.environ["MAIN_BUNDLE"]: os.environ["PROFILE_MAIN_UUID"]}
+          wb = os.environ.get("WIDGET_BUNDLE", "").strip()
+          wu = os.environ.get("PROFILE_WIDGET_UUID", "").strip()
+          if os.environ.get("HAS_WIDGET", "true") == "true" and wb and wu:
+              pp[wb] = wu
+          d = {
+              "method": "app-store-connect",
+              "teamID": os.environ["TEAM_ID"],
+              "signingStyle": "manual",
+              "uploadSymbols": True,
+              "provisioningProfiles": pp,
+          }
+          sys.stdout.buffer.write(plistlib.dumps(d))
+          PY
+          cat ExportOptions.plist
           xcodebuild -exportArchive \
             -archivePath build/App.xcarchive \
             -exportPath build/export \
