@@ -88,6 +88,15 @@ jobs:
           echo "$PROFILE_MAIN_B64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_MAIN_UUID.mobileprovision"
           echo "$PROFILE_WIDGET_B64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_WIDGET_UUID.mobileprovision"
           ls -l "$HOME/Library/MobileDevice/Provisioning Profiles"
+          P="apps/${{ inputs.slug }}/signing/profile.mobileprovision"
+          if [ -f "$P" ]; then
+            U=$(security cms -D -i "$P" | plutil -extract UUID raw -)
+            cp "$P" "$HOME/Library/MobileDevice/Provisioning Profiles/$U.mobileprovision"
+            echo "LOCAL_PROFILE_UUID=$U" >> "$GITHUB_ENV"
+            echo "per-app profile installed: $U"
+          else
+            echo "no per-app profile for ${{ inputs.slug }}; using repo secret"
+          fi
 
       - name: Write ASC API key
         env:
@@ -108,10 +117,14 @@ jobs:
         working-directory: apps/${{ inputs.slug }}
         env:
           AIOS_TEAM_ID: ${{ secrets.TEAM_ID }}
-          AIOS_PROFILE_MAIN: ${{ secrets.PROFILE_MAIN_UUID }}
+          AIOS_PROFILE_MAIN_SECRET: ${{ secrets.PROFILE_MAIN_UUID }}
           AIOS_PROFILE_WIDGET: ${{ secrets.PROFILE_WIDGET_UUID }}
           AIOS_APP_GROUP: ${{ inputs.app_group }}
-        run: npx expo prebuild --platform ios --clean
+        run: |
+          set -euo pipefail
+          export AIOS_PROFILE_MAIN="${LOCAL_PROFILE_UUID:-$AIOS_PROFILE_MAIN_SECRET}"
+          echo "prebuild signing profile: $AIOS_PROFILE_MAIN"
+          npx expo prebuild --platform ios --clean
 
       - name: Align pod deployment target for Xcode 27
         working-directory: apps/${{ inputs.slug }}/ios
@@ -153,10 +166,13 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER: ${{ secrets.ASC_ISSUER }}
           TEAM_ID: ${{ secrets.TEAM_ID }}
-          PROFILE_MAIN_UUID: ${{ secrets.PROFILE_MAIN_UUID }}
+          PROFILE_MAIN_SECRET: ${{ secrets.PROFILE_MAIN_UUID }}
           PROFILE_WIDGET_UUID: ${{ secrets.PROFILE_WIDGET_UUID }}
         run: |
           set -euo pipefail
+          PROFILE_MAIN_UUID="${LOCAL_PROFILE_UUID:-$PROFILE_MAIN_SECRET}"
+          export PROFILE_MAIN_UUID
+          echo "export signing profile: $PROFILE_MAIN_UUID"
           cat > ExportOptions.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
