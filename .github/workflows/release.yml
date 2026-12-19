@@ -47,6 +47,22 @@ jobs:
           token: ${{ secrets.FACTORY_PAT }}
           ref: main
 
+      # Free-tier hard gate: GitHub bills macOS runner minutes 10x and private
+      # repos must pay; public repos get unlimited free macOS minutes, which is
+      # the only cost-free lane we run. If this repo ever flips private (or is
+      # forked private), fail before spending anything.
+      - name: Enforce free tier (macOS build must run on a public repo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          vis=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private 2>/dev/null || echo unknown)
+          echo "repo ${GITHUB_REPOSITORY} private=${vis}"
+          if [ "$vis" != "false" ]; then
+            echo "::error::macOS minutes are billed 10x on private repos (and blocked when the account has a payment/spending-limit issue). Keep the build repo public: that lane is free and unlimited."
+            exit 1
+          fi
+
       - name: Select newest Xcode
         env:
           MIN_XCODE_MAJOR: "26"
