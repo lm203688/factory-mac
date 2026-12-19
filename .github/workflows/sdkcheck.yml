@@ -13,6 +13,18 @@ jobs:
     runs-on: ${{ inputs.runs_on || 'xcode-27' }}
     timeout-minutes: 20
     steps:
+      - name: Enforce free tier (macOS job must run on a public repo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          vis=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private 2>/dev/null || echo unknown)
+          echo "repo ${GITHUB_REPOSITORY} private=${vis}"
+          if [ "$vis" != "false" ]; then
+            echo "::error::macOS minutes are billed 10x on private repos. Keep this repo public (free & unlimited)."
+            exit 1
+          fi
+
       - name: Report toolchain
         run: |
           set -euo pipefail
