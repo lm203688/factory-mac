@@ -23,17 +23,21 @@ on:
         required: false
         default: ""
       runs_on:
-        description: "runner label: self-hosted xcode-27 (default) or GitHub-hosted macos-latest"
+        description: "runner label: xcode-27 = GitHub-hosted macOS 27 / Xcode 27 (default, required for iOS 27 SDK); macos-15 is legacy"
         required: false
         default: "xcode-27"
       has_widget:
         description: "set false for apps without a widget / extension target"
         required: false
         default: "true"
+      allow_old_sdk:
+        description: "true = allow a build with iOS SDK < 27 (you accept the ITMS-90725 email); default false"
+        required: false
+        default: "false"
 
 jobs:
   ship:
-    runs-on: ${{ inputs.runs_on }}
+    runs-on: ${{ inputs.runs_on || 'xcode-27' }}
     timeout-minutes: 120
     steps:
       - name: Checkout private sources
@@ -47,6 +51,7 @@ jobs:
         env:
           MIN_XCODE_MAJOR: "26"
           TARGET_SDK_MAJOR: "27"
+          ALLOW_OLD_SDK: ${{ inputs.allow_old_sdk }}
         run: |
           set -euo pipefail
           for app in $(ls -d /Applications/Xcode_27*.app /Applications/Xcode*.app 2>/dev/null | sort -Vr); do
@@ -63,11 +68,12 @@ jobs:
             exit 1
           fi
           if [ "$SDK_MAJ" -lt "$TARGET_SDK_MAJOR" ]; then
-            echo "::warning::iPhoneOS SDK $SDK < $TARGET_SDK_MAJOR — Apple rejects such uploads from April 2027 (ITMS-90725). Runner has no Xcode 27 yet; this build stays usable until then."
-            if [ "$(date +%Y%m)" -ge "202701" ]; then
-              echo "::error::hard gate: after 2027-01 the SDK must be >= $TARGET_SDK_MAJOR"
+            echo "::warning::iPhoneOS SDK $SDK < $TARGET_SDK_MAJOR — every such upload gets an ITMS-90725 email from Apple (hard reject from April 2027)."
+            if [ "${ALLOW_OLD_SDK:-false}" != "true" ]; then
+              echo "::error::iOS SDK $SDK < $TARGET_SDK_MAJOR. Switch to runs_on=xcode-27 (Xcode 27 hosted image). Only set allow_old_sdk=true for an emergency build where you accept the ITMS-90725 email."
               exit 1
             fi
+            echo "::warning::allow_old_sdk=true — proceeding with SDK $SDK on purpose; record it in 上架巡检/状态日志.md"
           fi
           echo "SDK_VERSION=$SDK" >> "$GITHUB_ENV"
 

@@ -1,0 +1,36 @@
+name: sdkcheck
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs_on:
+        description: "Runner label to inspect (default xcode-27)"
+        required: false
+        default: "xcode-27"
+
+jobs:
+  check:
+    runs-on: ${{ inputs.runs_on || 'xcode-27' }}
+    timeout-minutes: 20
+    steps:
+      - name: Report toolchain
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          echo "developer dir: $(xcode-select -p)"
+          xcodebuild -version
+          echo "--- installed sdks ---"
+          xcodebuild -showsdks
+
+      - name: Enforce iOS 27 SDK (ITMS-90725 guard)
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          SDK_MAJ=${SDK%%.*}
+          echo "iPhoneOS SDK = $SDK (major $SDK_MAJ)"
+          if [ "$SDK_MAJ" -lt 27 ]; then
+            echo "::error::iOS SDK $SDK_MAJ < 27 - uploads from this runner trigger ITMS-90725."
+            exit 1
+          fi
+          echo "OK: SDK major $SDK_MAJ meets the April 2027 App Store minimum."
