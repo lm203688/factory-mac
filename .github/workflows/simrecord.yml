@@ -11,7 +11,7 @@ on:
         default: "iPhone 16 Pro Max"
       seconds:
         description: "recording length after launch"
-        default: "58"
+        default: "52"
 
 jobs:
   record:
@@ -41,8 +41,14 @@ jobs:
         working-directory: apps/${{ inputs.slug }}
         run: npm install --no-audit --no-fund
 
-      - name: Inject demo tour
-        run: python3 scripts/shot_tour.py apps/${{ inputs.slug }}
+      - name: Inject demo sequence
+        run: |
+          set -euo pipefail
+          if [ -f "scripts/demo_seeds/${{ inputs.slug }}.json" ]; then
+            python3 scripts/demo_sequence.py apps/${{ inputs.slug }}
+          else
+            python3 scripts/shot_tour.py apps/${{ inputs.slug }}
+          fi
 
       - name: Prebuild
         working-directory: apps/${{ inputs.slug }}
@@ -84,10 +90,12 @@ jobs:
           REC=$!
           sleep 3
           xcrun simctl launch --terminate-running-process "$DEV" "$BUNDLE"
-          sleep ${{ inputs.seconds }}
-          xcrun simctl io "$DEV" screenshot "$OUT/last-frame.png" >/dev/null 2>&1 || true
+          for i in $(seq 1 22); do
+            sleep 2
+            xcrun simctl io "$DEV" screenshot "$OUT/f$(printf "%02d" $i).png" >/dev/null 2>&1 || true
+          done
           kill -INT "$REC" || true
-          sleep 5
+          sleep 6
           ls -lh "$OUT"
 
       - name: Crash reports
