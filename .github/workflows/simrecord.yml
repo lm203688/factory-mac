@@ -12,6 +12,9 @@ on:
       seconds:
         description: "recording length after launch"
         default: "52"
+      mode:
+        description: "auto | tour | demo"
+        default: "auto"
 
 jobs:
   record:
@@ -44,7 +47,8 @@ jobs:
       - name: Inject demo sequence
         run: |
           set -euo pipefail
-          if [ -f "scripts/demo_seeds/${{ inputs.slug }}.json" ]; then
+          MODE="${{ inputs.mode }}"
+          if [ "$MODE" = "demo" ] || { [ "$MODE" = "auto" ] && [ -f "scripts/demo_seeds/${{ inputs.slug }}.json" ]; }; then
             python3 scripts/demo_sequence.py apps/${{ inputs.slug }}
           else
             python3 scripts/shot_tour.py apps/${{ inputs.slug }}
